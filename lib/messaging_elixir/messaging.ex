@@ -25,9 +25,26 @@ defmodule MessagingElixir.Messaging do
         }
 
   @doc """
-  Queues an outbound SMS or MMS to be sent via the SMS provider.
+  Queues an outbound SMS or MMS to be sent via the configured provider.
 
-  Returns `{:ok, %Message{}}` or `{:error, %Changeset{}}`.
+  ## Parameters
+
+    * `params` - Map containing message attributes. Keys may be atoms or
+      strings. The following fields are accepted:
+      * `:from` (required) - Sender phone number or email, trimmed and
+        normalized.
+      * `:to` (required) - Recipient phone number or email, trimmed and
+        normalized.
+      * `:type` (required) - Message kind; case-insensitive `"sms"` or
+        `"mms"`.
+      * `:body` (required) - Message content as a string.
+      * `:attachments` (optional) - List of string URLs. Defaults to `[]` when
+        omitted.
+      * `:timestamp` (optional) - ISO8601 string or `DateTime` used to mark the
+        outbound event. Defaults to `DateTime.utc_now/0` when missing.
+
+  Returns `{:ok, %Message{}}` when the message is persisted and enqueued, or
+  `{:error, %Changeset{}}` for validation failures.
   """
   def send_sms(params) do
     with {:ok, attrs} <- validate_outbound_sms(params),
@@ -40,6 +57,22 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Queues an outbound email message.
+
+  ## Parameters
+
+    * `params` - Map of message attributes. Keys may be atoms or strings.
+      * `:from` (required) - Sender email address; trimmed and normalized to
+        lowercase.
+      * `:to` (required) - Recipient email address; trimmed and normalized to
+        lowercase.
+      * `:body` (required) - Message body as a string.
+      * `:attachments` (optional) - List of string URLs pointing to attachments.
+        Defaults to `[]` when omitted.
+      * `:timestamp` (optional) - ISO8601 string or `DateTime` marking when the
+        email event occurred. Defaults to `DateTime.utc_now/0` when missing.
+
+  Returns `{:ok, %Message{}}` when the message is persisted and enqueued, or
+  `{:error, %Changeset{}}` if validation fails.
   """
   def send_email(params) do
     with {:ok, attrs} <- validate_outbound_email(params),
@@ -52,6 +85,24 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Persists an inbound SMS or MMS webhook payload.
+
+  ## Parameters
+
+    * `params` - Map representing the provider webhook payload. Keys may be
+      atoms or strings.
+      * `:from` (required) - Sender phone number.
+      * `:to` (required) - Recipient phone number assigned to our system.
+      * `:type` (required) - Message kind; case-insensitive `"sms"` or
+        `"mms"`.
+      * `:messaging_provider_id` (required) - Provider identifier for the
+        message.
+      * `:timestamp` (required) - ISO8601 string or `DateTime` for when the
+        provider recorded the event.
+      * `:body` (optional) - Message content.
+      * `:attachments` (optional) - List of string URLs pointing to media.
+
+  Returns `{:ok, %Message{}}` on success or `{:error, %Changeset{}}` when the
+  payload fails validation.
   """
   def receive_sms_webhook(params) do
     with {:ok, attrs} <- validate_inbound_sms(params),
@@ -63,6 +114,20 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Persists an inbound email webhook payload.
+
+  ## Parameters
+
+    * `params` - Map payload with atom or string keys from the email provider.
+      * `:from` (required) - Sender email address.
+      * `:to` (required) - Recipient email address handled by our system.
+      * `:xillio_id` (required) - Provider identifier for the email message.
+      * `:body` (required) - Email body as a string.
+      * `:timestamp` (required) - ISO8601 string or `DateTime` recorded by the
+        provider.
+      * `:attachments` (optional) - List of string URLs for attachments.
+
+  Returns `{:ok, %Message{}}` when the email is persisted, or
+  `{:error, %Changeset{}}` if validation fails.
   """
   def receive_email_webhook(params) do
     with {:ok, attrs} <- validate_inbound_email(params),
@@ -74,6 +139,19 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Returns paginated conversations ordered by most recent activity.
+
+  ## Parameters
+
+    * `opts` (optional) - Map or keyword list controlling pagination.
+      * `:page` - 1-based current page. Accepts positive integers or numeric
+        strings; defaults to `1`.
+      * `:per_page` - Number of conversations per page, clamped to
+        #{@default_conversation_per_page}..#{@max_conversation_per_page}. Accepts
+        positive integers or numeric strings; defaults to
+        #{@default_conversation_per_page}.
+
+  Returns `{:ok, conversations, pagination_meta}` where `pagination_meta`
+  includes `:total_count`, `:total_pages`, `:page`, and `:per_page`.
   """
   def list_conversations(opts \\ %{}) do
     %{page: page, per_page: per_page} =
@@ -88,6 +166,20 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Returns paginated messages for the given conversation ordered chronologically.
+
+  ## Parameters
+
+    * `conversation_id` - Identifier of the conversation whose messages should
+      be listed.
+    * `opts` (optional) - Map or keyword list controlling pagination.
+      * `:page` - 1-based current page. Accepts positive integers or numeric
+        strings; defaults to `1`.
+      * `:per_page` - Messages per page, clamped to
+        #{@default_message_per_page}..#{@max_message_per_page}. Accepts positive
+        integers or numeric strings; defaults to #{@default_message_per_page}.
+
+  Returns `{:ok, messages, pagination_meta}` where `pagination_meta` provides
+  the same keys as `list_conversations/1`.
   """
   def list_messages(conversation_id, opts \\ %{}) do
     %{page: page, per_page: per_page} =
@@ -103,9 +195,20 @@ defmodule MessagingElixir.Messaging do
 
   @doc """
   Fetches a conversation by id, raising if it does not exist.
+
+  ## Parameters
+
+    * `id` - Conversation primary key. Supports strings or integers.
   """
   def get_conversation!(id), do: Repo.get!(Conversation, id)
 
+  @doc """
+  Fetches a message by id, raising if it does not exist.
+
+  ## Parameters
+
+    * `id` - Message primary key. Supports strings or integers.
+  """
   def get_message!(id), do: Repo.get!(Message, id)
 
   ## Validation helpers
