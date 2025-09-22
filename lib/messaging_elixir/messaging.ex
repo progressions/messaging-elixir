@@ -43,6 +43,18 @@ defmodule MessagingElixir.Messaging do
       * `:timestamp` (optional) - ISO8601 string or `DateTime` used to mark the
         outbound event. Defaults to `DateTime.utc_now/0` when missing.
 
+  ## Examples
+
+      iex> params = %{
+      ...>   "from" => "+12025551234",
+      ...>   "to" => "+18045559876",
+      ...>   "type" => "SMS",
+      ...>   "body" => "Hello!"
+      ...> }
+      iex> {:ok, message} = MessagingElixir.Messaging.send_sms(params)
+      iex> message.status
+      "queued"
+
   Returns `{:ok, %Message{}}` when the message is persisted and enqueued, or
   `{:error, %Changeset{}}` for validation failures.
   """
@@ -70,6 +82,17 @@ defmodule MessagingElixir.Messaging do
         Defaults to `[]` when omitted.
       * `:timestamp` (optional) - ISO8601 string or `DateTime` marking when the
         email event occurred. Defaults to `DateTime.utc_now/0` when missing.
+
+  ## Examples
+
+      iex> params = %{
+      ...>   "from" => "USER@example.com",
+      ...>   "to" => "Contact@example.com",
+      ...>   "body" => "Howdy!"
+      ...> }
+      iex> {:ok, message} = MessagingElixir.Messaging.send_email(params)
+      iex> {message.kind, message.status}
+      {"email", "queued"}
 
   Returns `{:ok, %Message{}}` when the message is persisted and enqueued, or
   `{:error, %Changeset{}}` if validation fails.
@@ -101,6 +124,21 @@ defmodule MessagingElixir.Messaging do
       * `:body` (optional) - Message content.
       * `:attachments` (optional) - List of string URLs pointing to media.
 
+  ## Examples
+
+      iex> timestamp = DateTime.utc_now() |> DateTime.to_iso8601()
+      iex> params = %{
+      ...>   "from" => "+12025551111",
+      ...>   "to" => "+18045559999",
+      ...>   "type" => "mms",
+      ...>   "messaging_provider_id" => "provider-123",
+      ...>   "timestamp" => timestamp,
+      ...>   "body" => "New photo"
+      ...> }
+      iex> {:ok, message} = MessagingElixir.Messaging.receive_sms_webhook(params)
+      iex> {message.direction, message.status}
+      {"inbound", "received"}
+
   Returns `{:ok, %Message{}}` on success or `{:error, %Changeset{}}` when the
   payload fails validation.
   """
@@ -126,6 +164,20 @@ defmodule MessagingElixir.Messaging do
         provider.
       * `:attachments` (optional) - List of string URLs for attachments.
 
+  ## Examples
+
+      iex> timestamp = DateTime.utc_now() |> DateTime.to_iso8601()
+      iex> params = %{
+      ...>   "from" => "sender@example.com",
+      ...>   "to" => "agent@example.com",
+      ...>   "xillio_id" => "email-456",
+      ...>   "body" => "Important update",
+      ...>   "timestamp" => timestamp
+      ...> }
+      iex> {:ok, message} = MessagingElixir.Messaging.receive_email_webhook(params)
+      iex> {message.kind, message.provider_message_id}
+      {"email", "email-456"}
+
   Returns `{:ok, %Message{}}` when the email is persisted, or
   `{:error, %Changeset{}}` if validation fails.
   """
@@ -149,6 +201,19 @@ defmodule MessagingElixir.Messaging do
         #{@default_conversation_per_page}..#{@max_conversation_per_page}. Accepts
         positive integers or numeric strings; defaults to
         #{@default_conversation_per_page}.
+
+  ## Examples
+
+      iex> {:ok, _message} =
+      ...>   MessagingElixir.Messaging.send_sms(%{
+      ...>     "from" => "+12025550001",
+      ...>     "to" => "+18045550001",
+      ...>     "type" => "sms",
+      ...>     "body" => "Conversation seed"
+      ...>   })
+      iex> {:ok, conversations, meta} = MessagingElixir.Messaging.list_conversations(%{})
+      iex> {length(conversations), meta.page, meta.per_page}
+      {1, 1, #{@default_conversation_per_page}}
 
   Returns `{:ok, conversations, pagination_meta}` where `pagination_meta`
   includes `:total_count`, `:total_pages`, `:page`, and `:per_page`.
@@ -178,6 +243,20 @@ defmodule MessagingElixir.Messaging do
         #{@default_message_per_page}..#{@max_message_per_page}. Accepts positive
         integers or numeric strings; defaults to #{@default_message_per_page}.
 
+  ## Examples
+
+      iex> {:ok, message} =
+      ...>   MessagingElixir.Messaging.send_sms(%{
+      ...>     "from" => "+12025550002",
+      ...>     "to" => "+18045550002",
+      ...>     "type" => "mms",
+      ...>     "body" => "Message seed"
+      ...>   })
+      iex> {:ok, messages, meta} =
+      ...>   MessagingElixir.Messaging.list_messages(message.conversation_id, %{})
+      iex> {Enum.map(messages, & &1.id) == [message.id], meta.page}
+      {true, 1}
+
   Returns `{:ok, messages, pagination_meta}` where `pagination_meta` provides
   the same keys as `list_conversations/1`.
   """
@@ -199,6 +278,19 @@ defmodule MessagingElixir.Messaging do
   ## Parameters
 
     * `id` - Conversation primary key. Supports strings or integers.
+
+  ## Examples
+
+      iex> {:ok, message} =
+      ...>   MessagingElixir.Messaging.send_sms(%{
+      ...>     "from" => "+12025550003",
+      ...>     "to" => "+18045550003",
+      ...>     "type" => "sms",
+      ...>     "body" => "Lookup"
+      ...>   })
+      iex> conversation = MessagingElixir.Messaging.get_conversation!(message.conversation_id)
+      iex> conversation.id == message.conversation_id
+      true
   """
   def get_conversation!(id), do: Repo.get!(Conversation, id)
 
@@ -208,6 +300,19 @@ defmodule MessagingElixir.Messaging do
   ## Parameters
 
     * `id` - Message primary key. Supports strings or integers.
+
+  ## Examples
+
+      iex> {:ok, message} =
+      ...>   MessagingElixir.Messaging.send_sms(%{
+      ...>     "from" => "+12025550004",
+      ...>     "to" => "+18045550004",
+      ...>     "type" => "sms",
+      ...>     "body" => "Fetch"
+      ...>   })
+      iex> fetched = MessagingElixir.Messaging.get_message!(message.id)
+      iex> fetched.id
+      message.id
   """
   def get_message!(id), do: Repo.get!(Message, id)
 
