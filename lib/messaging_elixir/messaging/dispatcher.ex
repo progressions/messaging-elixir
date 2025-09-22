@@ -98,8 +98,13 @@ defmodule MessagingElixir.Messaging.Dispatcher do
 
   defp configured(key, default) do
     Application.get_env(:messaging_elixir, __MODULE__, %{})
+    |> normalize_config()
     |> Map.get(key, default)
   end
+
+  defp normalize_config(config) when is_map(config), do: config
+  defp normalize_config(config) when is_list(config), do: Map.new(config)
+  defp normalize_config(_), do: %{}
 
   defp default_providers do
     %{
