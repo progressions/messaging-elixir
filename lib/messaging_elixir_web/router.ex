@@ -14,6 +14,8 @@ defmodule MessagingElixirWeb.Router do
     post "/webhooks/sms", WebhookController, :sms
     post "/webhooks/email", WebhookController, :email
 
+    post "/webhooks/status", StatusWebhookController, :receive_status_update
+
     get "/conversations", ConversationController, :index
     get "/conversations/:id/messages", ConversationController, :messages
   end

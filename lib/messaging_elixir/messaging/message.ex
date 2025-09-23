@@ -6,7 +6,7 @@ defmodule MessagingElixir.Messaging.Message do
 
   @kinds ~w(sms mms email)
   @directions ~w(inbound outbound)
-  @statuses ~w(queued received sent failed)
+  @statuses ~w(queued received sent delivered read failed permanently_failed)
 
   schema "messages" do
     field :kind, :string
