@@ -19,6 +19,8 @@ defmodule MessagingElixir.Messaging.Message do
     field :attachments, {:array, :string}, default: []
     field :metadata, :map, default: %{}
     field :sent_at, :utc_datetime_usec
+    field :delivered_at, :utc_datetime_usec
+    field :failure_reason, :string
 
     belongs_to :conversation, Conversation
 

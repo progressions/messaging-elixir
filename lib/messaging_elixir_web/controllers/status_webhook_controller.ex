@@ -1,7 +1,9 @@
 defmodule MessagingElixirWeb.StatusWebhookController do
   use MessagingElixirWeb, :controller
+  action_fallback MessagingElixirWeb.FallbackController
 
   alias MessagingElixir.{Repo, Messaging.Message}
+  alias MessagingElixirWeb.MessageJSON
 
   @internal_statuses %{
     "delivered" => "delivered",
@@ -28,7 +30,23 @@ defmodule MessagingElixirWeb.StatusWebhookController do
     with {:ok, _signature} <- verify_webhook_signature(conn, provider),
          {:ok, status_data} <- parse_status_payload(params, provider),
          {:ok, message} <- update_message_status(status_data) do
-      json(conn, %{message: message, status: "accepted"})
+      conn
+      |> put_status(:ok)
+      |> put_view(MessageJSON)
+      |> render(:show, message: message)
+    else
+      {:error, :invalid_status_transition} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "invalid status transition"})
+
+      {:error, :not_found} ->
+        send_resp(conn, :not_found, "")
+
+      {:error, _reason} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "invalid payload"})
     end
   end
 
@@ -108,22 +126,26 @@ defmodule MessagingElixirWeb.StatusWebhookController do
       changeset
     end
   end
+
   defp put_timestamp_fields(changeset, "delivered", occurred_at) do
     changeset
     |> put_timestamp_fields("sent", occurred_at)
     |> Ecto.Changeset.put_change(:delivered_at, occurred_at)
   end
+
   defp put_timestamp_fields(changeset, "read", occurred_at) do
     changeset
     |> put_timestamp_fields("delivered", occurred_at)
     |> Ecto.Changeset.put_change(:read_at, occurred_at)
   end
+
   defp put_timestamp_fields(changeset, _status, _occurred_at), do: changeset
 
   defp put_failure_reason(changeset, status, reason)
-         when status in ["failed", "permanently_failed"] and reason do
+       when status in ["failed", "permanently_failed"] and reason do
     Ecto.Changeset.put_change(changeset, :failure_reason, reason)
   end
+
   defp put_failure_reason(changeset, _status, _reason), do: changeset
 
   defp map_status(status) do
